@@ -4,14 +4,14 @@
   "description": "Run Playwright tests using YAML configuration files.",
   "main": "src/runner.js",
   "bin": {
-    "playwright-yaml": "./src/runner.js"
+    "playwright-yaml": "./src/cli.js"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/modalqa/playwright-with-yaml"
   },
   "scripts": {
-    "test": "node src/runner.js"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "playwright",
@@ -23,5 +23,10 @@
   "dependencies": {
     "js-yaml": "^4.1.0",
     "playwright": "^1.49.1"
-  }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ]
 }
