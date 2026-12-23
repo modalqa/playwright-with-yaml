@@ -1,0 +1,7 @@
+# Smoke test of the packaged CLI: a self-contained page (data: URL), no server needed.
+url: "data:text/html;charset=utf-8,<h1>smoke</h1><button onclick=\"this.textContent='ok'\">go</button>"
+---
+- launchApp
+- assertVisible: "smoke"
+- tapOn: "go"
+- assertVisible: "ok"

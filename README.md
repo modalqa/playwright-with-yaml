@@ -1,6 +1,44 @@
 
 # Automation Testing Framework with Playwright and YAML
 
+[![CI](https://github.com/modalqa/playwright-with-yaml/actions/workflows/ci.yml/badge.svg)](https://github.com/modalqa/playwright-with-yaml/actions/workflows/ci.yml)
+
+## Running tests from your project (CLI)
+
+```bash
+playwright-yaml run tests/ e2e/login.yaml --junit reports/junit.xml   # headless; --headed to watch
+```
+
+- Runs every `.yaml`/`.yml` given (files or folders), one browser per test.
+- Exit code `1` when any test fails (or no test ran), `0` otherwise, so it can gate a merge request.
+- `--junit FILE` writes a JUnit XML report; `--config FILE` loads the global config.
+- Strict by default: an unknown action, an unknown verification condition, or `verify_text` without
+  `equals`/`contains` fails the test instead of passing silently.
+- Secrets: write `{{env.NAME}}` in `url`, `value` or `selector`; a missing variable fails the test.
+  Do not keep passwords in YAML.
+- Native dialogs (`alert`, `confirm`, `prompt`): `on_dialog: accept` (or `dismiss`) at the top of a test.
+
+### Maestro-compatible flows (web)
+
+A file in the Maestro flow format (header with `url`, `---`, list of commands) runs as is:
+
+```yaml
+url: https://example.com/login
+---
+- launchApp
+- tapOn: "User"          # visible text, placeholder or aria-label
+- inputText: "${E2E_USER}"   # Maestro variable, read from the environment
+- tapOn: { id: "login" } # id or data-testid
+- assertVisible: "Welcome"
+```
+
+Supported commands: `launchApp`, `openLink`, `tapOn`, `doubleTapOn`, `inputText`, `eraseText`, `pressKey`,
+`assertVisible`, `assertNotVisible`, `extendedWaitUntil`, `waitForAnimationToEnd`, `back`, `scroll`,
+`takeScreenshot`. Any other command fails the test (a flow never passes by skipping a step). Native dialogs are
+accepted by default in Maestro flows (`onDialog: dismiss` in the header to change it), which Maestro itself does
+not handle on the web.
+
+
 This is a simple automation testing framework designed to execute web application tests using **Playwright** with test scenarios written in **YAML** format. The framework allows easy configuration and flexibility in defining test steps for a variety of web interactions.
 
 ## Project Structure

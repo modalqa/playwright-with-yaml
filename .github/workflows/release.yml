@@ -1,0 +1,31 @@
+name: Release
+
+# Tag vX.Y.Z -> GitHub Release with the npm tarball and its SHA256SUMS.
+# The npm name `playwright-with-yaml` belongs to the original author, so this fork ships through
+# GitHub Releases: install with `npm install -g <tarball URL>` and check the sha256.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Version matches the tag
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm pack
+      - run: sha256sum playwright-with-yaml-*.tgz > SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" playwright-with-yaml-*.tgz SHA256SUMS --title "$GITHUB_REF_NAME" --generate-notes
