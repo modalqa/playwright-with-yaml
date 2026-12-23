@@ -30,6 +30,16 @@ function substituteVariables(step, config, testVariables) {
       .replace("{{credentials.password}}", config.credentials?.password || '');
   }
   
+  // Replace {{env.NAME}} with environment variables (keeps secrets out of YAML)
+  for (const field of ['url', 'value', 'selector']) {
+    if (typeof processedStep[field] === 'string') {
+      processedStep[field] = processedStep[field].replace(/{{env\.([A-Za-z_][A-Za-z0-9_]*)}}/g, (_, name) => {
+        if (process.env[name] === undefined) throw new Error(`Environment variable ${name} is not set`);
+        return process.env[name];
+      });
+    }
+  }
+
   // Replace test-specific variables
   Object.keys(testVariables).forEach(key => {
     const regex = new RegExp(`{{${key}}}`, 'g');
@@ -42,11 +52,11 @@ function substituteVariables(step, config, testVariables) {
 }
 
 // Menjalankan test case menggunakan Playwright
-async function runTest(testCase, config) {
+async function runTest(testCase, config, options = {}) {
   // Setup browser options
   const browserType = testCase.browser || 'chromium';
   const launchOptions = {
-    headless: testCase.headless ?? false,
+    headless: testCase.headless ?? options.headless ?? config.headless ?? false,
     slowMo: config.slowMo || 0,
   };
 
@@ -81,8 +91,15 @@ async function runTest(testCase, config) {
     }
   }
 
+  try {
   const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
+
+  // Native dialogs (alert/confirm/prompt): accept or dismiss them for the whole test
+  const onDialog = testCase.on_dialog || options.onDialog;
+  if (onDialog === 'accept' || onDialog === 'dismiss') {
+    page.on('dialog', dialog => (onDialog === 'accept' ? dialog.accept() : dialog.dismiss()));
+  }
 
   // Enable tracing if configured
   if (testCase.tracing) {
@@ -156,7 +173,9 @@ async function runTest(testCase, config) {
     console.log(`Screenshot saved at: ${screenshotPath}`);
   }
 
-  await browser.close();
+  } finally {
+    await browser.close();
+  }
 }
 
 // Execute action based on type
@@ -204,6 +223,17 @@ async function executeAction(page, step, config, context, browser) {
         await page.fill(step.selector, step.value, { timeout });
         break;
 
+      // Monaco editor: fill() não funciona (editor custom). Clica, limpa, digita com
+      // delay (evita embaralhar) e fecha o autocomplete com Escape.
+      case 'monaco':
+        await page.click(step.selector || '.monaco-editor', { timeout });
+        await page.keyboard.press('Control+A');
+        await page.keyboard.press('Delete');
+        await page.waitForTimeout(200);
+        await page.keyboard.type(step.value, { delay: step.delay || 25 });
+        await page.keyboard.press('Escape');
+        break;
+
       case 'press':
       case 'keypress':
         await page.press(step.selector, step.key || step.value, { timeout });
@@ -218,7 +248,12 @@ async function executeAction(page, step, config, context, browser) {
         break;
 
       case 'select':
-        await page.selectOption(step.selector, step.value, { timeout });
+        // aceita selecionar por value (step.value) OU por texto visível (step.label).
+        if (step.label) {
+          await page.selectOption(step.selector, { label: step.label }, { timeout });
+        } else {
+          await page.selectOption(step.selector, step.value, { timeout });
+        }
         break;
 
       // Mouse Actions
@@ -298,10 +333,12 @@ async function executeAction(page, step, config, context, browser) {
           if (!text.includes(step.contains)) {
             throw new Error(`Expected text to contain "${step.contains}", but got: ${text}`);
           }
-        } else if (step.equals) {
+        } else if (step.equals !== undefined) {
           if (text !== step.equals) {
             throw new Error(`Expected text to be "${step.equals}", but got: ${text}`);
           }
+        } else {
+          throw new Error('verify_text needs "equals" or "contains"');
         }
         break;
 
@@ -512,8 +549,17 @@ async function executeAction(page, step, config, context, browser) {
         }
         break;
 
+      // Keyboard on the focused element (used by Maestro-style inputText/pressKey)
+      case 'keyboard_type':
+        await page.keyboard.type(String(step.value ?? ''));
+        break;
+
+      case 'key':
+        await page.keyboard.press(step.key || step.value);
+        break;
+
       default:
-        console.warn(`Unknown action: ${step.action}`);
+        throw new Error(`Unknown action: ${step.action}`);
     }
   } catch (error) {
     console.error(`Error executing action "${step.action}":`, error.message);
@@ -603,7 +649,7 @@ async function executeVerification(page, step, timeout) {
       break;
 
     default:
-      console.warn(`Unknown verification condition: ${step.condition}`);
+      throw new Error(`Unknown verification condition: ${step.condition}`);
   }
 }
 

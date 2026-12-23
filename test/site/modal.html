@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><h1>Pedido</h1>
+<button id="abrir" onclick="document.getElementById('dlg').showModal()">Abrir modal</button>
+<dialog id="dlg"><p>Confirmar exclusão?</p><button id="sim" onclick="document.getElementById('dlg').close();document.getElementById('res').textContent='Excluído'">Sim</button></dialog>
+<button id="nativo" onclick="if(confirm('Tem certeza?')){document.getElementById('res').textContent='Confirmado'}">Confirmar nativo</button>
+<p id="res"></p></body></html>
