@@ -1,7 +1,7 @@
 
 # Automation Testing Framework with Playwright and YAML
 
-[![CI](https://github.com/filhocf/playwright-with-yaml/actions/workflows/ci.yml/badge.svg)](https://github.com/filhocf/playwright-with-yaml/actions/workflows/ci.yml)
+[![CI](https://github.com/modalqa/playwright-with-yaml/actions/workflows/ci.yml/badge.svg)](https://github.com/modalqa/playwright-with-yaml/actions/workflows/ci.yml)
 
 ## Running tests from your project (CLI)
 
